@@ -1,0 +1,95 @@
+services:
+  # 应用服务：构建前后端，默认演示模式零外部依赖即可运行
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DEMO_MODE: "true"
+      DEMO_SEED: "true"
+      ENVIRONMENT: "docker"
+      SCHEDULER_ENABLED: "true"
+    volumes:
+      - appdata:/app/backend/data
+    restart: unless-stopped
+
+  # 以下为可选中间件，使用 --profile infra 启动
+  postgres:
+    image: pgvector/pgvector:pg16
+    profiles: ["infra"]
+    environment:
+      POSTGRES_USER: khub
+      POSTGRES_PASSWORD: khub2026
+      POSTGRES_DB: knowledge_hub
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U khub"]
+      interval: 10s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["infra"]
+    ports: ["6379:6379"]
+    volumes: ["redisdata:/data"]
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.1
+    profiles: ["infra"]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports: ["9200:9200"]
+    volumes: ["esdata:/usr/share/elasticsearch/data"]
+
+  minio:
+    image: minio/minio:latest
+    profiles: ["infra"]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["miniodata:/data"]
+
+  neo4j:
+    image: neo4j:5.24-community
+    profiles: ["infra"]
+    environment:
+      NEO4J_AUTH: neo4j/khub2026
+    ports: ["7474:7474", "7687:7687"]
+    volumes: ["neo4jdata:/data"]
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.14
+    profiles: ["infra"]
+    environment:
+      ETCD_AUTO_COMPACTION_MODE: revision
+      ETCD_AUTO_COMPACTION_RETENTION: "1000"
+      ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+    command: >
+      /usr/local/bin/etcd
+      --advertise-client-urls=http://etcd:2379
+      --listen-client-urls=http://0.0.0.0:2379
+    ports: ["2379:2379"]
+
+  milvus:
+    image: milvusdb/milvus:v2.4.10
+    profiles: ["infra"]
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+      MINIO_ACCESS_KEY_ID: minioadmin
+      MINIO_SECRET_ACCESS_KEY: minioadmin
+    ports: ["19530:19530"]
+    depends_on: [etcd, minio]
+
+volumes:
+  appdata:
+  pgdata:
+  redisdata:
+  esdata:
+  miniodata:
+  neo4jdata:
