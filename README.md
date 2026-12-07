@@ -1,3 +1,4 @@
+# 企业级 AI 知识中台
 # Knowledge Hub · Advanced RAG + LLM Wiki
 
 企业级 AI 知识中台：文档接入 → 解析分块 → 混合检索 → RRF/Reranker → LLM 问答 → Wiki 自动生成 → 知识图谱 → Agent 运行时。
